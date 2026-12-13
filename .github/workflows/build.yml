@@ -1,1 +1,30 @@
-
+name: Construir APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/**", "patches/**", ".github/workflows/**"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar APK base (Release "base")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download base -p "*.apk" -O base.apk --repo "$GITHUB_REPOSITORY"
+      - name: Keystore (opcional)
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/ks.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/ks.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASS=${{ secrets.KEYSTORE_PASS }}" >> "$GITHUB_ENV"
+          fi
+      - name: Parchear y firmar
+        run: bash scripts/patch.sh base.apk NVForever-ES.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NVForever-ES
+          path: NVForever-ES.apk
